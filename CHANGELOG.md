@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.4.1
+
+### Fixed
+
+- **A held file's URL no longer goes dead after a minute.** 0.4.0's Sweeper deleted a
+  claimed file's tracking row once it finalized it, while `verify_url_token/2` (and so
+  `EmAttachments.Plug.File`) looks the file up by that row: every URL answered `404` once the
+  Sweeper had run. Finalized rows are now kept as `held` (releasing the file turns them back
+  to `pending`, cleaned up as before), and a URL is served for `permanent` and `held` rows.
+
+### Added
+
+- **`EmAttachments.Ecto.hold/2`** tracks files records already hold as `held`: run it once
+  over every attached file after upgrading from 0.4.0, whose Sweeper deleted their rows (a
+  file uploaded but never claimed, `pending`, becomes `held` too).
+
 ## 0.4.0
 
 Signed uploads are back, as the library's own: nothing a client sends is trusted unless the

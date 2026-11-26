@@ -96,14 +96,21 @@ defmodule EmAttachments.SweeperTest do
              "expected permanent file to remain in the store after sweep"
     end
 
-    test "sweep/1 removes the tracking row from the database" do
+    test "sweep/1 finalizes the row once and keeps it as held, for the file's URL" do
       {:ok, file} = NoPluginUploader.upload(%{path: Fixtures.png_path(), filename: "perm.png"})
       insert_permanent_row!(file)
 
       Sweeper.sweep(Repo)
 
       assert Upload.all_permanent(Repo, 100) == [],
-             "expected permanent tracking row to be cleaned up after sweep"
+             "expected the permanent row finalized (not finalized again at the next sweep)"
+
+      assert Upload.permanent(Repo, file.id, to_string(file.__struct__)),
+             "expected the row kept as held: the record still holds the file"
+
+      # Released (its record deleted): back to pending, then cleaned up.
+      :ok = EmAttachments.Ecto.release(Repo, [file])
+      refute Upload.permanent(Repo, file.id, to_string(file.__struct__))
     end
   end
 

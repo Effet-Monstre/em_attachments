@@ -56,11 +56,16 @@ if Code.ensure_loaded?(Ecto.Schema) do
       :ok
     end
 
-    @doc "The serialized file of a permanent asset (held by a record), or nil."
+    @doc """
+    The serialized file of an asset a record holds (`permanent`, or `held` once the Sweeper
+    finalized it), or nil.
+    """
     def permanent(repo, asset_id, uploader) do
       repo.one(
         from(u in {em_source(), __MODULE__},
-          where: u.asset_id == ^asset_id and u.uploader == ^uploader and u.status == "permanent",
+          where:
+            u.asset_id == ^asset_id and u.uploader == ^uploader and
+              u.status in ["permanent", "held"],
           select: u.serialized
         ),
         prefix: em_prefix()
@@ -121,6 +126,53 @@ if Code.ensure_loaded?(Ecto.Schema) do
         ),
         prefix: em_prefix()
       )
+    end
+
+    @doc """
+    A permanent row finalized by the Sweeper: kept as `held`, the record of what a record holds,
+    which a file's URL is checked against (`EmAttachments.Uploader.Pipeline.verify_url_token/2`)
+    until the file is released.
+    """
+    def mark_held(repo, id) do
+      repo.update_all(
+        from(u in {em_source(), __MODULE__}, where: u.id == ^id),
+        [set: [status: "held"]],
+        prefix: em_prefix()
+      )
+
+      :ok
+    end
+
+    @doc """
+    Tracks a file a record holds as `held`: its row made again (a file stored before the rows
+    were kept), or turned from `pending` (uploaded, never claimed). A `permanent` row is left
+    for the Sweeper to finalize.
+    """
+    def hold(nil, _attrs), do: :ok
+
+    def hold(repo, attrs) do
+      %__MODULE__{}
+      |> Ecto.put_meta(source: em_source(), prefix: em_prefix())
+      |> cast(Map.merge(attrs, %{status: "held", expires_at: DateTime.utc_now()}), [
+        :asset_id,
+        :uploader,
+        :serialized,
+        :status,
+        :expires_at
+      ])
+      |> validate_required([:asset_id, :uploader, :serialized])
+      |> repo.insert(
+        on_conflict:
+          from(u in {em_source(), __MODULE__},
+            where: u.status == "pending",
+            update: [set: [status: "held"]]
+          ),
+        conflict_target: :asset_id,
+        # Already held (or permanent): nothing to change, which Ecto reports as stale.
+        allow_stale: true
+      )
+
+      :ok
     end
 
     def delete_row(repo, id) do

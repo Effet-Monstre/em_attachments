@@ -32,7 +32,33 @@ defmodule EmAttachments.UrlTokenTest do
     assert {:ok, %{id: id}, nil} = BasicUploader.verify_url_token(token)
     assert id == file.id
 
+    # Finalized by the Sweeper: still held, still reached.
+    EmAttachments.Sweeper.sweep(Repo)
+    assert {:ok, %{id: ^id}, nil} = BasicUploader.verify_url_token(token)
+
     :ok = release(Repo, [user.avatar])
     assert BasicUploader.verify_url_token(token) == {:error, :not_found}
+  end
+
+  test "a file held before its row was kept is tracked again by hold/2" do
+    {:ok, file} = BasicUploader.upload(%{path: Fixtures.png_path(), filename: "b.png"})
+    {:ok, other} = BasicUploader.upload(%{path: Fixtures.png_path(), filename: "c.png"})
+    token = BasicUploader.url_token(file)
+    assert BasicUploader.verify_url_token(token) == {:error, :not_found}
+
+    # 0.4.0's Sweeper deleted the rows of what records hold.
+    :ok = EmAttachments.Upload.delete_asset(Repo, file.id)
+
+    :ok = hold(Repo, [file, nil])
+    assert {:ok, %{id: id}, nil} = BasicUploader.verify_url_token(token)
+    assert id == file.id
+
+    # Again: nothing changes.
+    :ok = hold(Repo, [file])
+    assert {:ok, _file, nil} = BasicUploader.verify_url_token(token)
+
+    # Uploaded and never claimed, then attached without a claim: held too.
+    :ok = hold(Repo, [other])
+    assert {:ok, _file, nil} = BasicUploader.verify_url_token(BasicUploader.url_token(other))
   end
 end

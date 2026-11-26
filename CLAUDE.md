@@ -42,8 +42,11 @@ MIME type and extension always come from magic bytes, never from a submitted fil
 `EmAttachments.Mime` does the detection; the `Mime` *plugin* only adds validation and a
 `metadata.plugins.mime` entry on top of it.
 
-The `uploads` tracking table holds in-flight assets only — rows are deleted once the
-Sweeper finalizes them, so it is not an inventory of live objects.
+The `uploads` tracking table holds in-flight assets (`pending`, `permanent`) and, once the
+Sweeper finalizes a claimed one, what records hold (`held`): a file's URL
+(`url_token`/`EmAttachments.Plug.File`) is checked against it, so a finalized row is never
+deleted, only turned back to `pending` when its record releases the file. Rows lost to
+0.4.0's Sweeper (which deleted them) are made again with `EmAttachments.Ecto.hold/2`.
 
 ## Toolchain and maintenance
 

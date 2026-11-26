@@ -76,6 +76,23 @@ if Code.ensure_loaded?(Ecto.Changeset) do
       :ok
     end
 
+    @doc """
+    Tracks files records already hold, so their URLs (`url_token/2`) reach them: for files
+    attached before the tracking kept what records hold (0.4.0's Sweeper deleted the rows it
+    finalized), or stored without a claim (`pending` becomes `held`). `nil`s are skipped.
+    """
+    def hold(repo, files) do
+      for %{__struct__: uploader, id: id} = file <- List.wrap(files), is_binary(id) do
+        EmAttachments.Upload.hold(repo, %{
+          asset_id: id,
+          uploader: to_string(uploader),
+          serialized: uploader.serialize(file)
+        })
+      end
+
+      :ok
+    end
+
     defp cast_attachment(changeset, key, opts) when is_binary(key),
       do: cast_attachment(changeset, String.to_existing_atom(key), opts)
 

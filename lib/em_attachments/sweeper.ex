@@ -7,7 +7,10 @@ defmodule EmAttachments.Sweeper do
   1. **Cleanup** — deletes expired `:pending` rows: calls the uploader's `delete/1`
      to remove the asset from the backend, then removes the tracking row.
   2. **Finalization** — processes `:permanent` rows: calls `backend.finalize/2` (if
-     exported) and each plugin's `after_confirm/2` (if exported), then removes the row.
+     exported) and each plugin's `after_confirm/2` (if exported), then keeps the row as
+     `held`: what a record holds, which the file's URL is checked against
+     (`EmAttachments.Plug.File`) until the file is released (back to `pending`, then cleaned
+     up).
 
   If a backend returns `{:error, :not_found}` for either `delete` or `finalize`, the
   row is still removed — no retries are made for assets that no longer exist.
@@ -130,7 +133,7 @@ defmodule EmAttachments.Sweeper do
           )
       end
 
-      Upload.delete_row(repo, row.id)
+      Upload.mark_held(repo, row.id)
     end
   end
 
