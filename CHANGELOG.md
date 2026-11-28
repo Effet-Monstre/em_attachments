@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.4.2
+
+### Fixed
+
+- **A file whose name goes beyond ASCII opens again on S3.** Its `Content-Disposition` (the
+  presigned URL's `response-content-disposition`, the upload's header) carried the name as is;
+  S3 answers `400` to a value outside ISO-8859-1 (`Capture d’écran…png`: the `’`), so the
+  image never showed. The name now follows RFC 6266: an ASCII `filename` (its accents dropped)
+  and the name itself in `filename*=UTF-8''…`; an ASCII name is unchanged.
+
 ## 0.4.1
 
 ### Fixed

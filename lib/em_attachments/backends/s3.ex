@@ -281,8 +281,30 @@ defmodule EmAttachments.Backends.S3 do
   defp disposition(nil, _filename), do: nil
   defp disposition(mode, nil), do: to_string(mode)
 
+  # RFC 6266: S3 refuses a header value outside ISO-8859-1 (400 on a presigned URL carrying
+  # `’`), and a browser reads raw bytes as Latin-1. An ASCII name goes as is; any other gets an
+  # ASCII `filename` fallback (its accents dropped) and its own name in `filename*`, UTF-8.
   defp disposition(mode, filename) do
-    ~s(#{mode}; filename="#{sanitize_filename(filename)}")
+    name = sanitize_filename(filename)
+
+    case ascii_filename(name) do
+      ^name ->
+        ~s(#{mode}; filename="#{name}")
+
+      fallback ->
+        encoded = URI.encode(name, &URI.char_unreserved?/1)
+        ~s(#{mode}; filename="#{fallback}"; filename*=UTF-8''#{encoded})
+    end
+  end
+
+  defp ascii_filename(name) do
+    ascii =
+      name
+      |> :unicode.characters_to_nfd_binary()
+      |> String.replace(~r/[^\x20-\x7e]/u, "")
+      |> String.trim()
+
+    if ascii == "", do: "file", else: ascii
   end
 
   defp sanitize_filename(filename) do

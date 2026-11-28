@@ -30,6 +30,28 @@ defmodule EmAttachments.Backends.S3.UrlTest do
            ] == ~s(attachment; filename="report.pdf")
   end
 
+  test "a name beyond ASCII: an ASCII fallback, and the name itself in filename*" do
+    name = "Capture d’écran, le 2026-11-12 à 13.40.28.png"
+
+    disposition =
+      url_query(response: [content_disposition: :inline], filename: name)[
+        "response-content-disposition"
+      ]
+
+    assert disposition ==
+             ~s(inline; filename="Capture decran, le 2026-11-12 a 13.40.28.png"; ) <>
+               "filename*=UTF-8''" <> URI.encode(name, &URI.char_unreserved?/1)
+
+    # Only ASCII leaves for S3, which refuses a value outside ISO-8859-1.
+    assert disposition =~ ~r/\A[\x20-\x7e]*\z/
+  end
+
+  test "a name with nothing ASCII still has a fallback" do
+    assert url_query(response: [content_disposition: :attachment], filename: "日本.pdf")[
+             "response-content-disposition"
+           ] =~ ~s(attachment; filename=".pdf"; filename*=UTF-8'')
+  end
+
   test "a public object is presigned only with overrides" do
     assert {:ok, "https://test-bucket.s3.amazonaws.com/uploads/abc.pdf"} =
              S3.url("abc.pdf", Keyword.put(@opts, :acl, :public_read))
