@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.4.3
+
+### Added
+
+- **A file's URL can serve one of its derivatives.** `url_token(file, variant: [:derivatives,
+  :web])` names a variant in the token, and `EmAttachments.Plug.File` redirects to it, named
+  with its own extension (a JPEG thumbnail of a PNG downloads as `.jpg`): a page shows the
+  optimized image, never the original, while `?download=1` on a token without a variant still
+  gives the original. A file without that variant, or a variant naming no declared plugin,
+  serves the file itself. `open_url_token/1` reads the token with its variant;
+  `verify_url_token/1` is unchanged.
+- **`EmAttachments.Plugins.Derivatives.asset/3`**: a file's stored derivative at a path, or
+  `nil`.
+- **`EmAttachments.download_name/3`**: a variant's name, its extension in place of the file's
+  (`Plan.png` → `Plan.jpg`).
+
 ## 0.4.2
 
 ### Fixed

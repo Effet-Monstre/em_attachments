@@ -30,4 +30,15 @@ defmodule EmAttachmentsTest do
       assert EmAttachments.plugin_data(nil, :mime) == nil
     end
   end
+
+  test "download_name/3: a variant's name takes its extension in place of the file's" do
+    png = %{id: "a.png"}
+    jpeg = %{id: "b.jpg"}
+
+    assert EmAttachments.download_name(png, "Plan.png", jpeg) == "Plan.jpg"
+    assert EmAttachments.download_name(png, "Plan.PNG", jpeg) == "Plan.jpg"
+    assert EmAttachments.download_name(png, "Plan", jpeg) == "Plan.jpg"
+    assert EmAttachments.download_name(png, "Plan.pdf", jpeg) == "Plan.pdf.jpg"
+    assert EmAttachments.download_name(%{id: "c.jpeg"}, "Plan.jpg", jpeg) == "Plan.jpg"
+  end
 end

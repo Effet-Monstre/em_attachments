@@ -17,5 +17,6 @@ if Code.ensure_loaded?(Phoenix.Router) do
     # Uploads and files under one path, as an application mounts them.
     import EmAttachments.Router
     attachments("/files", uploader: EmAttachments.Test.BasicUploader)
+    attachments("/derived", uploader: EmAttachments.Test.DerivativeUploader)
   end
 end

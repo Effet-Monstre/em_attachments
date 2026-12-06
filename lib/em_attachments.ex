@@ -36,6 +36,24 @@ defmodule EmAttachments do
       else: name <> extension
   end
 
+  @doc """
+  The name to download a file's variant (a derivative, `%{id: _}`) as: `name` with the file's
+  extension, if it has it, replaced by the variant's.
+
+      download_name(png, "Plan.png", jpeg_thumb)   # => "Plan.jpg"
+  """
+  @spec download_name(%{id: String.t()}, String.t(), %{id: String.t()}) :: String.t()
+  def download_name(%{id: id}, name, %{id: _} = variant) when is_binary(id) and is_binary(name) do
+    extension = Path.extname(id)
+
+    base =
+      if extension != "" and same_extension?(Path.extname(name), extension),
+        do: Path.rootname(name),
+        else: name
+
+    download_name(variant, base)
+  end
+
   defp same_extension?(given, actual) do
     jpeg = ~w(.jpg .jpeg)
     given = String.downcase(given)

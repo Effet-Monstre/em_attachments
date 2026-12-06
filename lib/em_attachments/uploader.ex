@@ -263,6 +263,10 @@ defmodule EmAttachments.Uploader do
       def verify_url_token(token),
         do: EmAttachments.Uploader.Pipeline.verify_url_token(__MODULE__, token)
 
+      @doc "The file, name and variant of a URL token (`EmAttachments.Uploader.Pipeline.open_url_token/2`)."
+      def open_url_token(token),
+        do: EmAttachments.Uploader.Pipeline.open_url_token(__MODULE__, token)
+
       @doc "A slot for a direct upload (`EmAttachments.Uploader.Pipeline.presign/2`)."
       def presign(opts \\ []), do: EmAttachments.Uploader.Pipeline.presign(__MODULE__, opts)
 

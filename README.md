@@ -443,6 +443,12 @@ reaches the file only while a record holds it (a released file is a `404`). It's
 two `:max_age` (7 days by default) and the same for a file, a name and a period, so a page
 reloaded gets the same URL and the browser keeps the file.
 
+A token may name a variant instead, so a page never loads the full-size original:
+`MyUploader.url_token(file, name: "Photo", variant: [:derivatives, :web])` (a plugin's key,
+then the path its `url/3` takes) redirects to that derivative, named with its own extension. A
+file without it (stored before the derivative was declared, or skipped by `handle/2`) serves
+itself. `MyUploader.open_url_token(token)` answers `{:ok, file, name, variant}`.
+
 ## Per-call backend overrides
 
 Override the store backend for a single call:

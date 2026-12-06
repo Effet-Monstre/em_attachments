@@ -111,6 +111,26 @@ defmodule EmAttachments.Plugins.Derivatives do
     :ok
   end
 
+  @doc """
+  The stored derivative at `path` (`%{id: _}`) of a file, the plugin declared under `key`, or
+  `nil` when the file has none there (stored before it was declared, or `handle/2` skipped it).
+  """
+  def asset(file, key, path) when is_list(path) do
+    case get_in(file.metadata, [:plugins, key]) do
+      %{variants: variants} -> Enum.reduce_while(path, variants, &descend/2)
+      _ -> nil
+    end
+    |> case do
+      %{id: id} = asset when is_binary(id) -> asset
+      _ -> nil
+    end
+  end
+
+  defp descend(key, map) when is_map(map) and not is_map_key(map, :id),
+    do: {:cont, Map.get(map, key)}
+
+  defp descend(_key, _leaf), do: {:halt, nil}
+
   @impl true
   def url(_file, nil, _ctx), do: :skip
 

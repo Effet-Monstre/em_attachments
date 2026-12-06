@@ -7,7 +7,7 @@ if Code.ensure_loaded?(Phoenix.Router) do
     use ExUnit.Case, async: false
     import Plug.Test
 
-    alias EmAttachments.Test.{BasicUploader, Fixtures, Router}
+    alias EmAttachments.Test.{BasicUploader, DerivativeUploader, Fixtures, Router}
 
     @router_opts Router.init([])
 
@@ -40,6 +40,43 @@ if Code.ensure_loaded?(Phoenix.Router) do
 
       assert {:ok, %{id: id}, "Bail"} = BasicUploader.verify_url_token(token)
       assert id == file.id
+    end
+
+    test "a token naming a variant redirects to it, named with its own extension" do
+      {:ok, file} = DerivativeUploader.upload(%{path: Fixtures.png_path(), filename: "a.png"})
+      token = DerivativeUploader.url_token(file, name: "Photo", variant: [:derivatives, :copy])
+
+      assert {:ok, %{id: id}, "Photo", [:derivatives, :copy]} =
+               DerivativeUploader.open_url_token(token)
+
+      assert id == file.id
+      assert {:ok, _file, "Photo"} = DerivativeUploader.verify_url_token(token)
+
+      conn = conn(:get, "/derived/" <> token) |> Router.call(@router_opts)
+      assert conn.status == 302
+      assert [location] = Plug.Conn.get_resp_header(conn, "location")
+      assert location == DerivativeUploader.url(file, derivatives: [:copy])
+      refute location == DerivativeUploader.url(file)
+    end
+
+    test "a variant the file lacks, or no plugin declares, serves the file itself" do
+      {:ok, file} = DerivativeUploader.upload(%{path: Fixtures.png_path(), filename: "a.png"})
+
+      for variant <- [[:derivatives, :missing], [:nope, :copy]] do
+        token = DerivativeUploader.url_token(file, name: "Photo", variant: variant)
+        conn = conn(:get, "/derived/" <> token) |> Router.call(@router_opts)
+
+        assert conn.status == 302
+        assert Plug.Conn.get_resp_header(conn, "location") == [DerivativeUploader.url(file)]
+      end
+
+      file = stored()
+      token = BasicUploader.url_token(file, name: "a", variant: [:derivatives, :copy])
+      assert {:ok, _file, "a", nil} = BasicUploader.open_url_token(token)
+
+      assert Plug.Conn.get_resp_header(get("/files/" <> token), "location") == [
+               BasicUploader.url(file)
+             ]
     end
 
     test "a forged, foreign or expired token is a 404" do

@@ -578,4 +578,24 @@ defmodule EmAttachments.Plugins.DerivativesTest do
   end
 
   defp unique, do: :crypto.strong_rand_bytes(4) |> Base.url_encode64(padding: false)
+
+  describe "asset/3" do
+    test "the stored derivative at a path, nil when the file has none there" do
+      file = %{
+        metadata: %{
+          plugins: %{
+            derivatives: %{variants: %{thumb: %{id: "t.jpg"}, sizes: %{small: %{id: "s.jpg"}}}}
+          }
+        }
+      }
+
+      assert Derivatives.asset(file, :derivatives, [:thumb]) == %{id: "t.jpg"}
+      assert Derivatives.asset(file, :derivatives, [:sizes, :small]) == %{id: "s.jpg"}
+      assert Derivatives.asset(file, :derivatives, [:sizes]) == nil
+      assert Derivatives.asset(file, :derivatives, [:thumb, :more]) == nil
+      assert Derivatives.asset(file, :derivatives, [:missing]) == nil
+      assert Derivatives.asset(file, :other, [:thumb]) == nil
+      assert Derivatives.asset(%{metadata: %{}}, :derivatives, [:thumb]) == nil
+    end
+  end
 end

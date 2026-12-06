@@ -326,11 +326,23 @@ defmodule EmAttachments.Uploader.Pipeline do
 
   It's valid for one to two `:max_age` (seconds, 7 days by default), and the same for a file,
   name and period: a page reloaded gets the same URL, which the browser keeps.
+
+  `:variant` names what the URL serves instead of the file itself: a plugin's key, then the path
+  its `url/3` takes (`[:derivatives, :thumb]`, a derivative). A file without it serves itself.
   """
   def url_token(uploader, file, opts \\ []) do
     period = opts[:max_age] || @url_period
     expires = (div(System.system_time(:second), period) + 2) * period
     data = %{"i" => file.id, "n" => opts[:name]}
+
+    data =
+      case opts[:variant] do
+        [key | _path] = variant when is_atom(key) ->
+          Map.put(data, "v", Enum.map(variant, &to_string/1))
+
+        _none ->
+          data
+      end
 
     data =
       if Config.repo(), do: data, else: Map.put(data, "f", serialize(uploader, file))
@@ -343,14 +355,36 @@ defmodule EmAttachments.Uploader.Pipeline do
   :expired | :not_found}` (a file released, by its record deleted or its file replaced).
   """
   def verify_url_token(uploader, token) do
+    with {:ok, file, name, _variant} <- open_url_token(uploader, token), do: {:ok, file, name}
+  end
+
+  @doc """
+  `verify_url_token/2`, with the variant the token names (`url_token/3`'s `:variant`, `nil`
+  without one): `{:ok, file, name, variant}`. A variant naming no declared plugin is ignored.
+  """
+  def open_url_token(uploader, token) do
     with {:ok, %{"i" => id} = data} when is_binary(id) <- Signer.verify(@url_salt, token),
          {:ok, file} <- url_file(uploader, id, data) do
-      {:ok, file, data["n"]}
+      {:ok, file, data["n"], url_variant(uploader, data["v"])}
     else
       {:ok, _data} -> {:error, :invalid}
       {:error, _reason} = error -> error
     end
   end
+
+  # Signed, so its atoms are the application's; still, only a declared plugin's key.
+  defp url_variant(uploader, [key | path]) when is_binary(key) do
+    plugins = Enum.map(uploader.__uploader_plugins__(), &elem(&1, 0))
+
+    case Enum.find(plugins, &(to_string(&1) == key)) do
+      nil -> nil
+      key -> [key | Enum.map(path, &String.to_existing_atom/1)]
+    end
+  rescue
+    ArgumentError -> nil
+  end
+
+  defp url_variant(_uploader, _none), do: nil
 
   defp url_file(uploader, _id, %{"f" => json}) when is_binary(json),
     do: deserialize(uploader, json)
